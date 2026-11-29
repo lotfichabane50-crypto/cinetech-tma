@@ -1,0 +1,42 @@
+{% extends 'base.html.twig' %}
+
+{% form_theme form 'bootstrap_5_layout.html.twig' %}
+
+{% block title %}Inscription — CinéTech{% endblock %}
+
+{% block body %}
+    <div class="container py-5">
+        <div class="row justify-content-center">
+            <div class="col-md-6 col-lg-5">
+                <div class="card border-0 shadow-sm">
+                    <div class="card-body p-4 p-md-5">
+                        <h1 class="mb-4">Créer un compte</h1>
+
+                        {{ form_start(form, {
+                            'attr': {
+                                'novalidate': 'novalidate'
+                            }
+                        }) }}
+
+                            {{ form_errors(form) }}
+
+                            {{ form_row(form.email) }}
+
+                            {{ form_row(form.plainPassword) }}
+
+                            <button type="submit" class="btn btn-primary w-100">
+                                S’inscrire
+                            </button>
+
+                        {{ form_end(form) }}
+
+                        <p class="text-center mt-4 mb-0">
+                            Déjà inscrit ?
+                            <a href="{{ path('app_login') }}">Se connecter</a>
+                        </p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+{% endblock %}

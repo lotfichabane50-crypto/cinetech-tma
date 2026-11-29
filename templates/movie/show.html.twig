@@ -56,32 +56,80 @@
                     {{ movie.synopsis|default('Aucun synopsis disponible.') }}
                 </p>
 
-                <div class="d-flex flex-wrap gap-2 mt-4">
-                    <a
-                        href="{{ path('app_movie_edit', { id: movie.id }) }}"
-                        class="btn btn-warning"
-                    >
-                        Modifier ce film
-                    </a>
-
-                    <form
-                        method="post"
-                        action="{{ path('app_movie_delete', { id: movie.id }) }}"
-                        onsubmit="return confirm('Supprimer définitivement ce film ?');"
-                        class="m-0"
-                    >
-                        <input
-                            type="hidden"
-                            name="_token"
-                            value="{{ csrf_token('delete' ~ movie.id) }}"
+                {% if is_granted('ROLE_ADMIN') %}
+                    <div class="d-flex flex-wrap gap-2 mt-4">
+                        <a
+                            href="{{ path('app_movie_edit', { id: movie.id }) }}"
+                            class="btn btn-warning"
                         >
+                            Modifier ce film
+                        </a>
 
-                        <button type="submit" class="btn btn-danger">
-                            Supprimer ce film
-                        </button>
-                    </form>
-                </div>
+                        <form
+                            method="post"
+                            action="{{ path('app_movie_delete', { id: movie.id }) }}"
+                            onsubmit="return confirm('Supprimer définitivement ce film ?');"
+                            class="m-0"
+                        >
+                            <input
+                                type="hidden"
+                                name="_token"
+                                value="{{ csrf_token('delete' ~ movie.id) }}"
+                            >
+
+                            <button type="submit" class="btn btn-danger">
+                                Supprimer ce film
+                            </button>
+                        </form>
+                    </div>
+                {% endif %}
             </div>
         </div>
+
+        <section class="mt-5">
+            <div class="d-flex justify-content-between align-items-center mb-4">
+                <h2 class="h4 mb-0">
+                    Avis des spectateurs
+                    <span class="badge bg-secondary">{{ reviews|length }}</span>
+                </h2>
+
+                {% if is_granted('ROLE_USER') %}
+                    <a
+                        href="{{ path('app_review_new', { id: movie.id }) }}"
+                        class="btn btn-primary"
+                    >
+                        Laisser un avis
+                    </a>
+                {% endif %}
+            </div>
+
+            {% for review in reviews %}
+                <article class="card mb-3 shadow-sm">
+                    <div class="card-body">
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <strong>{{ review.user.email }}</strong>
+
+                            <span class="text-warning" aria-label="Note {{ review.rating }} sur 5">
+                                {% for i in 1..5 %}
+                                    {{ i <= review.rating ? '★' : '☆' }}
+                                {% endfor %}
+                            </span>
+                        </div>
+
+                        <p class="mb-1">
+                            {{ review.comment }}
+                        </p>
+
+                        <small class="text-muted">
+                            Publié le {{ review.createdAt|date('d/m/Y à H:i') }}
+                        </small>
+                    </div>
+                </article>
+            {% else %}
+                <div class="alert alert-info">
+                    Aucun avis pour le moment.
+                </div>
+            {% endfor %}
+        </section>
     </div>
 {% endblock %}

@@ -1,0 +1,54 @@
+{% extends 'base.html.twig' %}
+
+{% form_theme form 'bootstrap_5_layout.html.twig' %}
+
+{% block title %}Laisser un avis — {{ movie.title }} — CinéTech{% endblock %}
+
+{% block body %}
+    <div class="container py-5">
+        <div class="row justify-content-center">
+            <div class="col-lg-8">
+                <a
+                    href="{{ path('app_movie_show', { id: movie.id }) }}"
+                    class="btn btn-outline-secondary mb-4"
+                >
+                    ← Retour à la fiche du film
+                </a>
+
+                <div class="card border-0 shadow-sm">
+                    <div class="card-body p-4 p-md-5">
+                        <h1 class="h3 mb-4">
+                            Votre avis sur « {{ movie.title }} »
+                        </h1>
+
+                        {{ form_start(form, {
+                            'attr': {
+                                'novalidate': 'novalidate'
+                            }
+                        }) }}
+
+                            {{ form_errors(form) }}
+
+                            {{ form_row(form.rating) }}
+                            {{ form_row(form.comment) }}
+
+                            <div class="d-flex flex-wrap gap-2 mt-4">
+                                <button type="submit" class="btn btn-primary">
+                                    Publier mon avis
+                                </button>
+
+                                <a
+                                    href="{{ path('app_movie_show', { id: movie.id }) }}"
+                                    class="btn btn-outline-secondary"
+                                >
+                                    Annuler
+                                </a>
+                            </div>
+
+                        {{ form_end(form) }}
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+{% endblock %}
