@@ -56,6 +56,17 @@
                     {{ movie.synopsis|default('Aucun synopsis disponible.') }}
                 </p>
 
+                {% if is_granted('ROLE_USER') %}
+                    <div class="mt-4">
+                        <a
+                            href="{{ path('app_watchlist_add', { movieId: movie.id }) }}"
+                            class="btn btn-primary"
+                        >
+                            Ajouter à ma Watchlist
+                        </a>
+                    </div>
+                {% endif %}
+
                 {% if is_granted('ROLE_ADMIN') %}
                     <div class="d-flex flex-wrap gap-2 mt-4">
                         <a

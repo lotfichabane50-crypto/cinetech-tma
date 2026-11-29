@@ -41,6 +41,10 @@
 
                 <div class="navbar-nav">
                     {% if app.user %}
+                        <a class="nav-link" href="{{ path('app_watchlist_index') }}">
+                            Ma Watchlist
+                        </a>
+
                         <span class="navbar-text px-2">
                             {{ app.user.userIdentifier }}
                         </span>

@@ -1,0 +1,147 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Ma Watchlist — CinéTech{% endblock %}
+
+{% block body %}
+    <div class="container py-5">
+        <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+            <h1 class="mb-0">Ma Watchlist</h1>
+
+            <a href="{{ path('app_movie_index') }}" class="btn btn-outline-secondary">
+                ← Retour au catalogue
+            </a>
+        </div>
+
+        {% for label, messages in app.flashes %}
+            {% for message in messages %}
+                <div class="alert alert-{{ label == 'success' ? 'success' : (label == 'warning' ? 'warning' : 'info') }}" role="alert">
+                    {{ message }}
+                </div>
+            {% endfor %}
+        {% endfor %}
+
+        <div class="row g-3 mb-4">
+            <div class="col-sm-6">
+                <div class="card border-0 shadow-sm h-100">
+                    <div class="card-body">
+                        <h2 class="h6 text-muted text-uppercase mb-2">Durée restante à voir</h2>
+                        <p class="display-6 mb-0">{{ stats.formattedDuration }}</p>
+                        <small class="text-muted">
+                            {{ stats.totalDurationMinutes }} minutes au total (statut « À voir »)
+                        </small>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-sm-6">
+                <div class="card border-0 shadow-sm h-100">
+                    <div class="card-body">
+                        <h2 class="h6 text-muted text-uppercase mb-2">Taux de complétion</h2>
+                        <p class="display-6 mb-0">{{ stats.completionRate }} %</p>
+                        <small class="text-muted">Films vus sur l’ensemble de votre watchlist</small>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <form method="get" action="{{ path('app_watchlist_index') }}" class="row g-3 align-items-end mb-4">
+            <div class="col-sm-5 col-md-4">
+                <label for="filter-status" class="form-label">Statut</label>
+                <select name="status" id="filter-status" class="form-select">
+                    <option value="">Tous les statuts</option>
+                    <option value="TO_WATCH" {{ currentStatus == 'TO_WATCH' ? 'selected' : '' }}>
+                        À voir
+                    </option>
+                    <option value="WATCHED" {{ currentStatus == 'WATCHED' ? 'selected' : '' }}>
+                        Vu
+                    </option>
+                </select>
+            </div>
+
+            <div class="col-sm-5 col-md-4">
+                <label for="filter-category" class="form-label">Catégorie</label>
+                <select name="category" id="filter-category" class="form-select">
+                    <option value="">Toutes les catégories</option>
+                    {% for category in categories %}
+                        <option value="{{ category.id }}" {{ currentCategoryId == category.id ? 'selected' : '' }}>
+                            {{ category.name }}
+                        </option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <div class="col-sm-2 col-md-4">
+                <button type="submit" class="btn btn-primary">Filtrer</button>
+            </div>
+        </form>
+
+        {% if items is empty %}
+            <div class="alert alert-info">
+                Votre watchlist est vide pour ces critères. Ajoutez des films depuis le catalogue.
+            </div>
+        {% else %}
+            <div class="table-responsive">
+                <table class="table align-middle">
+                    <thead>
+                        <tr>
+                            <th scope="col">Film</th>
+                            <th scope="col">Catégorie</th>
+                            <th scope="col">Statut</th>
+                            <th scope="col">Priorité</th>
+                            <th scope="col">Note</th>
+                            <th scope="col">Ajouté le</th>
+                            <th scope="col" class="text-end">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for item in items %}
+                            <tr>
+                                <td>
+                                    <a href="{{ path('app_movie_show', { id: item.movie.id }) }}">
+                                        {{ item.movie.title }}
+                                    </a>
+                                </td>
+                                <td>{{ item.movie.category ? item.movie.category.name : '—' }}</td>
+                                <td>
+                                    <span class="badge bg-{{ item.status == 'WATCHED' ? 'success' : 'primary' }}">
+                                        {{ item.status == 'WATCHED' ? 'Vu' : 'À voir' }}
+                                    </span>
+                                </td>
+                                <td>{{ item.priority }} / 5</td>
+                                <td>{{ item.note is not empty ? item.note : '—' }}</td>
+                                <td>{{ item.addedAt|date('d/m/Y') }}</td>
+                                <td class="text-end">
+                                    <div class="d-inline-flex gap-2">
+                                        <a
+                                            href="{{ path('app_watchlist_edit', { id: item.id }) }}"
+                                            class="btn btn-sm btn-warning"
+                                        >
+                                            Modifier
+                                        </a>
+
+                                        <form
+                                            method="post"
+                                            action="{{ path('app_watchlist_delete', { id: item.id }) }}"
+                                            onsubmit="return confirm('Retirer ce film de votre watchlist ?');"
+                                            class="m-0"
+                                        >
+                                            <input
+                                                type="hidden"
+                                                name="_token"
+                                                value="{{ csrf_token('delete' ~ item.id) }}"
+                                            >
+
+                                            <button type="submit" class="btn btn-sm btn-danger">
+                                                Supprimer
+                                            </button>
+                                        </form>
+                                    </div>
+                                </td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        {% endif %}
+    </div>
+{% endblock %}
