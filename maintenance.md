@@ -22,7 +22,7 @@
 | Élément | Information |
 | --- | --- |
 | **Application** | CinéTech — Catalogue culturel et avis de films (Symfony) |
-| **Dépôt GitHub** | `lotfichabane50-crypto/cinetech-Souhail` |
+| **Dépôt GitHub** | `lotfichabane50-crypto/cinetech-tma` |
 | **Référente Métier** | Claire Moreau — Responsable Exploitation & Marketing |
 | **Équipe TMA** | Prestataire Tierce Maintenance Applicative (développement, exploitation, qualité) |
 
@@ -62,7 +62,7 @@ Stack détectée à la lecture de [`composer.json`](file:///c:/laragon/www/cinet
 | **PHP** | `>=8.4` (requis) | Plateformes cibles **PHP 8.4 / 8.5** |
 | **Symfony** | `8.1.*` | Tous les bundles Symfony alignés sur la 8.1 |
 | **Doctrine ORM** | `doctrine/orm ^3.8` | `doctrine-bundle ^3.4`, `doctrine-migrations-bundle ^4.0` |
-| **Base de données** | **MySQL** | Dev local (Laragon) ; un provisionnement **PostgreSQL 16** est fourni via [`compose.yaml`](file:///c:/laragon/www/cinetech-Souhail/compose.yaml) |
+| **Base de données** | **SQLite** | Dialecte des migrations versionnées (`AUTOINCREMENT`, `CLOB`, `INTEGER PRIMARY KEY`) — fichiers `var/data_dev.db` / `var/data_test.db`. Un `compose.yaml` PostgreSQL 16 est fourni, mais les migrations actuelles sont **SQLite** (voir §4) |
 | **Twig** | `twig/twig ^2.12\|^3.0` | + `twig/extra-bundle` |
 | **Messenger** | `symfony/doctrine-messenger 8.1.*` | Transport `MESSENGER_TRANSPORT_DSN=doctrine://default` |
 | **Mailer** | `symfony/mailer 8.1.*` | `MAILER_DSN=null://null` (dev) |
@@ -89,44 +89,42 @@ Stack détectée à la lecture de [`composer.json`](file:///c:/laragon/www/cinet
 
 ### Prérequis
 
-- PHP **8.4+** avec les extensions `ctype` et `iconv`
+- PHP **8.4+** avec les extensions `ctype`, `iconv` et `pdo_sqlite`
 - [Composer](https://getcomposer.org/) 2.x
 - [Symfony CLI](https://symfony.com/download) (pour `symfony server:start`)
-- Un serveur **MySQL** (ou PostgreSQL 16 via le [`compose.yaml`](file:///c:/laragon/www/cinetech-Souhail/compose.yaml) fourni)
+- **SQLite** (aucun serveur à installer — dialecte des migrations du dépôt, voir §3)
 
 ### Étapes
 
 ```bash
 # 1. Cloner le dépôt
-git clone https://github.com/lotfichabane50-crypto/cinetech-Souhail.git
-cd cinetech-Souhail
+git clone https://github.com/lotfichabane50-crypto/cinetech-tma.git
+cd cinetech-tma
 
 # 2. Installer les dépendances PHP
 composer install
 
 # 3. Configurer l'environnement local
-#    Créer .env.local (non versionné) à partir de .env et y définir les valeurs locales :
+#    Créer .env.local (non versionné) à la racine et y définir les valeurs locales :
 #      APP_SECRET=<valeur locale>
-#      DATABASE_URL="mysql://<user>:<password>@127.0.0.1:3306/cinetech?serverVersion=8.0&charset=utf8mb4"
-cp .env .env.local   # puis éditer .env.local
+#      DATABASE_URL="sqlite:///%kernel.project_dir%/var/data_dev.db"
 
-# 4. Créer la base de données
-php bin/console doctrine:database:create
+# 4. Jouer les migrations (le fichier SQLite var/data_dev.db est créé automatiquement)
+php bin/console doctrine:migrations:migrate --no-interaction
 
-# 5. Jouer les migrations
-php bin/console doctrine:migrations:migrate
+# 5. Charger les fixtures de démonstration
+php bin/console doctrine:fixtures:load --no-interaction
 
-# 6. Charger les fixtures de démonstration
-php bin/console doctrine:fixtures:load
-
-# 7. Démarrer le serveur de développement en arrière-plan
+# 6. Démarrer le serveur de développement en arrière-plan
 symfony server:start -d
 ```
 
 ### Base de test (`_test`) pour PHPUnit
 
+Symfony ignore `.env.local` lorsque `APP_ENV=test` : créez donc aussi un fichier `.env.test.local`
+à la racine avec `DATABASE_URL="sqlite:///%kernel.project_dir%/var/data_test.db"`.
+
 ```bash
-php bin/console doctrine:database:create --env=test
 php bin/console doctrine:migrations:migrate --env=test --no-interaction
 php bin/phpunit
 ```
@@ -177,6 +175,78 @@ Aucune tâche ne peut passer en `Done` avant que **toutes** les cases suivantes 
 
 > **Modèle à compléter** lors de l'analyse d'un incident (correctif définitif suite à hotfix, ou anomalie en production).
 > Dupliquer le bloc ci-dessous par incident.
+
+---
+
+### RCA-001 — Issue #13 : module Legacy « Rapport Box-Office » (HTTP 500)
+
+| Champ | Valeur |
+| --- | --- |
+| **Date de détection** | `2026-11-28` |
+| **Environnement** | `dev` (reproduction locale) — défaut générique sur toute instance |
+| **Priorité / Sévérité** | `P0 / sev:blocker` (route inaccessible) |
+| **Issue liée** | `#13` — Sauvetage du module Legacy |
+| **Associé à un hotfix ?** | Non — correction définitive directe sur branche dédiée `fix/issue-13-legacy-report` |
+
+**1. Contexte**
+
+La route `GET /legacy/rapport` (`app_legacy_report`) du module Legacy de reporting box-office renvoyait une **erreur HTTP 500** dès le premier rendu. Le module est repris en TMA ; il repose sur `LegacyBoxOfficeService` (calculs badges / moyennes / tarifs) alimenté par des données de démonstration dans `LegacyReportController`.
+
+Trois anomalies d'ingénierie *silencieuses* (règles du cahier des charges de Claire Moreau) ont également été identifiées en marge du plantage : elles ne produisaient pas d'erreur mais un résultat métier faux.
+
+**2. Étapes pour reproduire**
+
+1. Se placer sur la branche `develop` puis ouvrir la branche `fix/issue-13-legacy-report`.
+2. Vérifier l'enregistrement de la route : `php bin/console debug:router` → `app_legacy_report  GET  /legacy/rapport`.
+3. Appeler la route : `GET /legacy/rapport` (navigateur, ou `WebTestCase`).
+4. Pour le contrôle métier : lire les valeurs affichées pour l'entrée sans tag (`Anatomie d'une chute`), l'entrée aux notes comportant un `null` (`Parasite`), et la simulation tarifaire « Senior (65 ans) » et « Étudiant membre (16 ans, abonné) ».
+
+**3. Résultat obtenu vs Résultat attendu**
+
+| Résultat obtenu (bug) | Résultat attendu (correct) |
+| --- | --- |
+| HTTP **500** (exception fatale) sur `/legacy/rapport` | HTTP **200** avec le rapport affiché |
+| Tag `null` → `TypeError` (`strtoupper(): Argument #1 must be of type string, null given`) | Badge `[STANDARD]` |
+| Notes `[]` → `DivisionByZeroError` ; `null` compté dans le diviseur | `null` ignoré ; aucune note valide → `0` |
+| 65 ans non remisé ; abonné non cumulé | `age >= 65` remisé `-25 %`, cumulable avec `-20 %` abonné |
+
+**4. Cause racine identifiée**
+
+> Evidence collectée en **environnement `dev`** : trace d'exception PHP du `LegacyReportController`, relecture statique de `src/Service/LegacyBoxOfficeService.php` (le service porte `declare(strict_types=1)`), et couverture par tests unitaires ciblés.
+
+- **Anomalie B1 — Typage / valeur nulle (bloquante, cause du 500)**
+  - Élément déclencheur : entrée `['title' => "Anatomie d'une chute", 'tag' => null]`.
+  - Localisation : `LegacyBoxOfficeService::formatBadge()` → `strtoupper($entry['tag'])`.
+  - Analyse : en mode `strict_types`, passer `null` à `strtoupper()` (paramètre `string` non nullable) lève une `TypeError` → exception non gérée → HTTP 500. La donnée `tag` est nullable par conception.
+
+- **Anomalie B2 — Calcul de moyenne sans garde-fou (silencieuse)**
+  - Élément déclencheur : entrée `ratings => []` et entrée contenant `null`.
+  - Localisation : `LegacyBoxOfficeService::calculateAverageRating()` → `array_sum($ratings) / count($ratings)`.
+  - Analyse : division par zéro (`DivisionByZeroError`) quand la liste est vide ; et `count()` incluait les `null` (comptés au diviseur) alors que `array_sum()` les ignore → moyenne **faussée**.
+
+- **Anomalie B3 — Règles tarifaires erronées (silencieuse)**
+  - Élément déclencheur : âge = 65 et client à la fois senior/mineur **et** abonné.
+  - Localisation : `LegacyBoxOfficeService::calculateTicketPrice()` → `if ($age < 18 || $age > 65) { … } elseif ($isMember) { … }`.
+  - Analyse : la borne `> 65` **exclut** les 65 ans (attendu : `>= 65`) ; l'usage d'un `elseif` rend les remises **exclusives**, ce qui empêche le cumul `-25 %` + `-20 %` exigé par le cahier des charges.
+
+- **Anomalie B4 — Contrôle N+1 catalogue (vérification préventive)**
+  - Localisation : `MovieRepository::findAllWithCategory()`, `MovieController::index()`, `templates/movie/index.html.twig`.
+  - Analyse : **aucun N+1 détecté**. La boucle Twig lit `movie.category.name`, mais la requête embarque déjà `->leftJoin('movie.category', 'category')` + `->addSelect('category')`, ce qui hydrate la relation en **une seule requête**. `movie/show.html.twig` ne rend qu'un film (conversion de paramètre) : un lazy-load unique, pas une boucle N+1. `category/index.html.twig` n'accède qu'à `id`/`name`. **Aucun `leftJoin` supplémentaire n'était nécessaire.**
+
+**5. Correctif & Test de non-régression (TNR) associé**
+
+| Élément | Détail |
+| --- | --- |
+| **Correctif appliqué** | `formatBadge()` : tag `null`/vide/espaces → `[STANDARD]`. `calculateAverageRating()` : filtrage des `null`, retour `0.0` si aucune note valide. `calculateTicketPrice()` : borne `>= 65` + remises **cumulatives** (deux `if` indépendants). |
+| **Branche / Pull Request** | `fix/issue-13-legacy-report` — **PR #14** mergée dans `develop` (réf. `Closes #13`) |
+| **Test TNR (PHPUnit)** | `tests/Service/LegacyBoxOfficeServiceTest.php` (règles métier : badge, moyenne, tarifs — dont cas 65 ans, 64 ans, cumul abonné, arrondis) et `tests/Controller/LegacyReportControllerTest.php` (HTTP 200 + valeurs rendues). Exécution : `php bin/phpunit` → **OK (32 tests, 61 assertions)**. |
+| **Commit(s)** | `fix(legacy): corrige le HTTP 500 et les règles métier du rapport` (réf. `Closes #13`) |
+| **Vérification post-déploiement** | `GET /legacy/rapport` → HTTP 200 ; badge `[STANDARD]` pour l'entrée sans tag ; moyenne `0/5` sans note valide ; « Senior (65 ans) » = `9 €`, « Étudiant membre (16 ans, abonné) » = `7.2 €`. |
+
+**6. Suites à donner**
+
+- Aucune dette technique bloquante restante sur ce module.
+- Les gabarits orphelins `templates/catalog/*.twig` (non référencés par un contrôleur) sont identifiés comme *code mort* applicable à la maintenance préventive — hors périmètre de l'Issue #13.
 
 ---
 

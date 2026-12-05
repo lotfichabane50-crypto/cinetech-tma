@@ -28,13 +28,39 @@
                         Catalogue
                     </a>
 
-                    <a class="nav-link" href="{{ path('app_movie_new') }}">
-                        Ajouter un film
-                    </a>
+                    {% if is_granted('ROLE_ADMIN') %}
+                        <a class="nav-link" href="{{ path('app_movie_new') }}">
+                            Ajouter un film
+                        </a>
 
-                    <a class="nav-link" href="{{ path('app_category_index') }}">
-                        Gérer les catégories
-                    </a>
+                        <a class="nav-link" href="{{ path('app_category_index') }}">
+                            Gérer les catégories
+                        </a>
+                    {% endif %}
+                </div>
+
+                <div class="navbar-nav">
+                    {% if app.user %}
+                        <a class="nav-link" href="{{ path('app_watchlist_index') }}">
+                            Ma Watchlist
+                        </a>
+
+                        <span class="navbar-text px-2">
+                            {{ app.user.userIdentifier }}
+                        </span>
+
+                        <a class="nav-link" href="{{ path('app_logout') }}">
+                            Déconnexion
+                        </a>
+                    {% else %}
+                        <a class="nav-link" href="{{ path('app_login') }}">
+                            Connexion
+                        </a>
+
+                        <a class="nav-link" href="{{ path('app_register') }}">
+                            Inscription
+                        </a>
+                    {% endif %}
                 </div>
             </div>
         </nav>
