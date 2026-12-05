@@ -62,7 +62,7 @@ Stack détectée à la lecture de [`composer.json`](file:///c:/laragon/www/cinet
 | **PHP** | `>=8.4` (requis) | Plateformes cibles **PHP 8.4 / 8.5** |
 | **Symfony** | `8.1.*` | Tous les bundles Symfony alignés sur la 8.1 |
 | **Doctrine ORM** | `doctrine/orm ^3.8` | `doctrine-bundle ^3.4`, `doctrine-migrations-bundle ^4.0` |
-| **Base de données** | **MySQL** | Dev local (Laragon) ; un provisionnement **PostgreSQL 16** est fourni via [`compose.yaml`](file:///c:/laragon/www/cinetech-Souhail/compose.yaml) |
+| **Base de données** | **SQLite** | Dialecte des migrations versionnées (`AUTOINCREMENT`, `CLOB`, `INTEGER PRIMARY KEY`) — fichiers `var/data_dev.db` / `var/data_test.db`. Un `compose.yaml` PostgreSQL 16 est fourni, mais les migrations actuelles sont **SQLite** (voir §4) |
 | **Twig** | `twig/twig ^2.12\|^3.0` | + `twig/extra-bundle` |
 | **Messenger** | `symfony/doctrine-messenger 8.1.*` | Transport `MESSENGER_TRANSPORT_DSN=doctrine://default` |
 | **Mailer** | `symfony/mailer 8.1.*` | `MAILER_DSN=null://null` (dev) |
@@ -89,10 +89,10 @@ Stack détectée à la lecture de [`composer.json`](file:///c:/laragon/www/cinet
 
 ### Prérequis
 
-- PHP **8.4+** avec les extensions `ctype` et `iconv`
+- PHP **8.4+** avec les extensions `ctype`, `iconv` et `pdo_sqlite`
 - [Composer](https://getcomposer.org/) 2.x
 - [Symfony CLI](https://symfony.com/download) (pour `symfony server:start`)
-- Un serveur **MySQL** (ou PostgreSQL 16 via le [`compose.yaml`](file:///c:/laragon/www/cinetech-Souhail/compose.yaml) fourni)
+- **SQLite** (aucun serveur à installer — dialecte des migrations du dépôt, voir §3)
 
 ### Étapes
 
@@ -105,28 +105,26 @@ cd cinetech-tma
 composer install
 
 # 3. Configurer l'environnement local
-#    Créer .env.local (non versionné) à partir de .env et y définir les valeurs locales :
+#    Créer .env.local (non versionné) à la racine et y définir les valeurs locales :
 #      APP_SECRET=<valeur locale>
-#      DATABASE_URL="mysql://<user>:<password>@127.0.0.1:3306/cinetech?serverVersion=8.0&charset=utf8mb4"
-cp .env .env.local   # puis éditer .env.local
+#      DATABASE_URL="sqlite:///%kernel.project_dir%/var/data_dev.db"
 
-# 4. Créer la base de données
-php bin/console doctrine:database:create
+# 4. Jouer les migrations (le fichier SQLite var/data_dev.db est créé automatiquement)
+php bin/console doctrine:migrations:migrate --no-interaction
 
-# 5. Jouer les migrations
-php bin/console doctrine:migrations:migrate
+# 5. Charger les fixtures de démonstration
+php bin/console doctrine:fixtures:load --no-interaction
 
-# 6. Charger les fixtures de démonstration
-php bin/console doctrine:fixtures:load
-
-# 7. Démarrer le serveur de développement en arrière-plan
+# 6. Démarrer le serveur de développement en arrière-plan
 symfony server:start -d
 ```
 
 ### Base de test (`_test`) pour PHPUnit
 
+Symfony ignore `.env.local` lorsque `APP_ENV=test` : créez donc aussi un fichier `.env.test.local`
+à la racine avec `DATABASE_URL="sqlite:///%kernel.project_dir%/var/data_test.db"`.
+
 ```bash
-php bin/console doctrine:database:create --env=test
 php bin/console doctrine:migrations:migrate --env=test --no-interaction
 php bin/phpunit
 ```
@@ -240,8 +238,8 @@ Trois anomalies d'ingénierie *silencieuses* (règles du cahier des charges de C
 | Élément | Détail |
 | --- | --- |
 | **Correctif appliqué** | `formatBadge()` : tag `null`/vide/espaces → `[STANDARD]`. `calculateAverageRating()` : filtrage des `null`, retour `0.0` si aucune note valide. `calculateTicketPrice()` : borne `>= 65` + remises **cumulatives** (deux `if` indépendants). |
-| **Branche / Pull Request** | `fix/issue-13-legacy-report` — PR à ouvrir (réf. `Closes #13`) |
-| **Test TNR (PHPUnit)** | `tests/Service/LegacyBoxOfficeServiceTest.php` (règles métier : badge, moyenne, tarifs — dont cas 65 ans, 64 ans, cumul abonné) et `tests/Controller/LegacyReportControllerTest.php` (HTTP 200 + valeurs rendues). Exécution : `php bin/phpunit` → **14 tests, 19 assertions, OK**. |
+| **Branche / Pull Request** | `fix/issue-13-legacy-report` — **PR #14** mergée dans `develop` (réf. `Closes #13`) |
+| **Test TNR (PHPUnit)** | `tests/Service/LegacyBoxOfficeServiceTest.php` (règles métier : badge, moyenne, tarifs — dont cas 65 ans, 64 ans, cumul abonné, arrondis) et `tests/Controller/LegacyReportControllerTest.php` (HTTP 200 + valeurs rendues). Exécution : `php bin/phpunit` → **OK (32 tests, 61 assertions)**. |
 | **Commit(s)** | `fix(legacy): corrige le HTTP 500 et les règles métier du rapport` (réf. `Closes #13`) |
 | **Vérification post-déploiement** | `GET /legacy/rapport` → HTTP 200 ; badge `[STANDARD]` pour l'entrée sans tag ; moyenne `0/5` sans note valide ; « Senior (65 ans) » = `9 €`, « Étudiant membre (16 ans, abonné) » = `7.2 €`. |
 
