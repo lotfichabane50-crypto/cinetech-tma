@@ -14,7 +14,7 @@ et liste de favoris personnelle (« Watchlist / À voir plus tard »).
 | **PHP CLI** | **≥ 8.4** (testé avec 8.5) avec les extensions `ctype`, `iconv` et `pdo_sqlite` |
 | **Composer** | 2.x |
 | **Serveur web** | [Symfony CLI](https://symfony.com/download) (`symfony`) recommandé, ou tout serveur PHP (`php -S`) |
-| **Base de données** | **SQLite** (aucun serveur à installer — recommandé, voir §3) · PostgreSQL/MySQL possibles |
+| **Base de données** | **SQLite** (aucun serveur à installer — dialecte des migrations du dépôt, voir §3) |
 
 Vérification rapide :
 
@@ -42,12 +42,21 @@ Le dépôt fournit `DATABASE_URL="postgresql://..."` en valeur par défaut dans 
 Pour un démarrage **zéro configuration**, utilisez **SQLite** en surchargeant la variable dans un fichier
 local non versionné.
 
+> **⚠️ Dialecte des migrations.** Les migrations Doctrine versionnées dans `migrations/` sont écrites en
+> **dialecte SQLite** (`AUTOINCREMENT`, `CLOB`, `INTEGER PRIMARY KEY`). Il faut donc **conserver SQLite**
+> dans `.env.local` **et** `.env.test.local` : un `DATABASE_URL` PostgreSQL/MySQL ferait échouer
+> `php bin/console doctrine:migrations:migrate`.
+>
+> **Clé d'application.** Définissez aussi une valeur pour **`APP_SECRET`** dans `.env.local`
+> (chaîne aléatoire, utilisée pour les jetons CSRF et les sessions).
+
 ### 3.1 Environnement de développement — `.env.local`
 
 Créez un fichier `.env.local` à la racine :
 
 ```dotenv
 # .env.local
+APP_SECRET="changez-moi-par-une-chaine-aleatoire"
 DATABASE_URL="sqlite:///%kernel.project_dir%/var/data_dev.db"
 ```
 
@@ -61,8 +70,8 @@ Symfony n'utilise **pas** `.env.local` lorsque `APP_ENV=test`. Créez donc un se
 DATABASE_URL="sqlite:///%kernel.project_dir%/var/data_test.db"
 ```
 
-> **Variante PostgreSQL** (optionnelle) : `DATABASE_URL="postgresql://app:!ChangeMe!@127.0.0.1:5432/app?serverVersion=16&charset=utf8"`
-> dans `.env.local` — dans ce cas, créez la base avec `php bin/console doctrine:database:create --if-not-exists`.
+> **PostgreSQL/MySQL** : non compatibles avec les migrations SQLite du dépôt telles quelles.
+> Changer de SGBD nécessiterait de régénérer les migrations (`php bin/console make:migration`).
 
 ---
 
@@ -119,9 +128,9 @@ Résultat attendu :
 ```text
 PHPUnit 13.4.7 by Sebastian Bergmann and contributors.
 
-..............................                                    30 / 30 (100%)
+................................                                  32 / 32 (100%)
 
-OK (30 tests, 59 assertions)
+OK (32 tests, 61 assertions)
 ```
 
 ---

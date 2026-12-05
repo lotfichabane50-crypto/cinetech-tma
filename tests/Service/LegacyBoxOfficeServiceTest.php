@@ -49,6 +49,14 @@ final class LegacyBoxOfficeServiceTest extends TestCase
         self::assertSame(0.0, $this->service->calculateAverageRating([null, null]));
     }
 
+    public function testAverageIsRoundedToOneDecimal(): void
+    {
+        // (5 + 4 + 4) / 3 = 4.3333… -> arrondi à 1 décimale = 4.3
+        $average = $this->service->calculateAverageRating([5, 4, 4]);
+
+        self::assertSame(4.3, $average);
+    }
+
     #[DataProvider('ticketPriceProvider')]
     public function testTicketPriceAppliesBusinessRules(
         float $basePrice,
@@ -57,6 +65,14 @@ final class LegacyBoxOfficeServiceTest extends TestCase
         float $expected,
     ): void {
         self::assertSame($expected, $this->service->calculateTicketPrice($basePrice, $age, $isMember));
+    }
+
+    public function testTicketPriceIsRoundedToTwoDecimals(): void
+    {
+        // 11.11 * 0.75 (mineur) * 0.80 (abonné) = 6.666 -> arrondi à 2 décimales = 6.67
+        $price = $this->service->calculateTicketPrice(11.11, 16, true);
+
+        self::assertSame(6.67, $price);
     }
 
     /**
